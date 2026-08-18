@@ -118,6 +118,30 @@ contains "an unpublished name says which name it looked for" \
   "nosuchtool" "$("$unknown/bin/list-all" 2>&1 || true)"
 
 echo
+echo "download and install"
+run_install() {
+  local version="$1" dl inst
+  dl="$root/dl/$version"; inst="$root/installs/spec-tools/$version"
+  rm -rf "$dl" "$inst"; mkdir -p "$dl" "$inst"
+  ASDF_INSTALL_TYPE=version ASDF_INSTALL_VERSION="$version" \
+    ASDF_DOWNLOAD_PATH="$dl" ASDF_INSTALL_PATH="$inst" \
+    "$plugin/bin/download" 2>&1 || return 1
+  ASDF_INSTALL_TYPE=version ASDF_INSTALL_VERSION="$version" \
+    ASDF_DOWNLOAD_PATH="$dl" ASDF_INSTALL_PATH="$inst" \
+    "$plugin/bin/install" 2>&1 || return 1
+  "$inst/bin/spec-tools"
+}
+
+check "a good version installs and runs" "spec-tools 0.2.0" "$(run_install 0.2.0)"
+contains "a bad checksum refuses, naming the mismatch" \
+  "checksum mismatch" "$(run_install 0.3.0 || true)"
+[ ! -f "$root/installs/spec-tools/0.3.0/bin/spec-tools" ] &&
+  { echo "  ✓ nothing is installed when the checksum fails"; pass=$((pass + 1)); } ||
+  { echo "  ✗ nothing is installed when the checksum fails"; fail=$((fail + 1)); }
+contains "a version without this platform says what it has" \
+  "plan9-vax" "$(run_install 0.1.0 || true)"
+
+echo
 echo "$pass passed, $fail failed"
 totals_printed=1
 [ "$fail" -eq 0 ]

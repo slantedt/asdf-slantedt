@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/utils.bash"
+
+: "${ASDF_INSTALL_VERSION:?ASDF_INSTALL_VERSION is required}"
+: "${ASDF_DOWNLOAD_PATH:?ASDF_DOWNLOAD_PATH is required}"
+
+tool="$(tool_name)"
+plat="$(platform)"
+version="$ASDF_INSTALL_VERSION"
+
+# Ask the index before asking the network. A version built for other platforms
+# is a different failure from a version that does not exist, and only the index
+# can tell them apart — a bare 404 cannot.
+built_for="$(platforms_for "$version" || true)"
+if [ -n "$built_for" ] && ! printf '%s\n' "$built_for" | grep -qx "$plat"; then
+  fail "$tool $version has no $plat build; it was published for: $(printf '%s ' $built_for)"
+fi
+
+archive="$tool-$version-$plat.tar.gz"
+url="$BASE_URL/$tool/$version/$archive"
+
+mkdir -p "$ASDF_DOWNLOAD_PATH"
+fetch_to "$url" "$ASDF_DOWNLOAD_PATH/$archive" || fail "could not download $url"
+fetch_to "$url.sha256" "$ASDF_DOWNLOAD_PATH/$archive.sha256" ||
+  fail "downloaded $archive but not its checksum at $url.sha256; refusing to install something unverified"
+
+verify_checksum "$ASDF_DOWNLOAD_PATH/$archive" "$ASDF_DOWNLOAD_PATH/$archive.sha256"
+
+tar -xzf "$ASDF_DOWNLOAD_PATH/$archive" -C "$ASDF_DOWNLOAD_PATH"
+[ -f "$ASDF_DOWNLOAD_PATH/$tool" ] ||
+  fail "$archive did not contain an executable named $tool"
+
+rm -f "$ASDF_DOWNLOAD_PATH/$archive" "$ASDF_DOWNLOAD_PATH/$archive.sha256"

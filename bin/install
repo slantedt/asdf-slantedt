@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/utils.bash"
+
+: "${ASDF_DOWNLOAD_PATH:?ASDF_DOWNLOAD_PATH is required}"
+: "${ASDF_INSTALL_PATH:?ASDF_INSTALL_PATH is required}"
+
+tool="$(tool_name)"
+
+[ -f "$ASDF_DOWNLOAD_PATH/$tool" ] ||
+  fail "nothing to install — $ASDF_DOWNLOAD_PATH holds no $tool. Run \`asdf install $tool $ASDF_INSTALL_VERSION\` rather than bin/install directly."
+
+mkdir -p "$ASDF_INSTALL_PATH/bin"
+cp "$ASDF_DOWNLOAD_PATH/$tool" "$ASDF_INSTALL_PATH/bin/$tool"
+chmod +x "$ASDF_INSTALL_PATH/bin/$tool"
+
+# Installed means runs. A binary that copied fine and then will not execute —
+# wrong architecture, missing loader — is worth catching here rather than the
+# first time someone depends on it.
+"$ASDF_INSTALL_PATH/bin/$tool" --version > /dev/null 2>&1 ||
+  fail "installed $tool $ASDF_INSTALL_VERSION but it would not run; leaving $ASDF_INSTALL_PATH for inspection"
