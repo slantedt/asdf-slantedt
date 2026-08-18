@@ -27,7 +27,7 @@ cp -R "$repo/bin" "$repo/lib" "$other/"
 # -u: python fully-buffers stdout when it is not a tty, so without this the
 # "Serving HTTP on ... port ..." line never reaches server.log in time for the
 # poll loop below to find it.
-python3 -u -m http.server 0 --directory "$root/site" > "$root/server.log" 2>&1 &
+python3 -u -m http.server 0 --bind 127.0.0.1 --directory "$root/site" > "$root/server.log" 2>&1 &
 server=$!
 
 pass=0 fail=0
