@@ -1,0 +1,27 @@
+# The plugin runs on macOS and Linux, so it is tested on both. The fixture
+# server means neither leg needs anything published — the channel can be down
+# and this still tells you whether the plugin is correct.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: bash test/run.sh
+        run: bash test/run.sh

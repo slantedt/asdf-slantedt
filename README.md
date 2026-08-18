@@ -1,28 +1,56 @@
 # asdf-slantedt
 
-The distribution channel for slantedt tools, and (in a later task) the asdf
-plugin that installs them.
+One asdf plugin for every tool published to `https://tools.slantedt.com`.
 
-Binaries are published to Cloudflare R2 (`slantedt-tools-dist`) and served
-over `https://tools.slantedt.com`, one prefix per tool. The plugin that reads
-this channel and the recipes that build it live in this one repository,
-because they are two halves of one contract.
-
-## Recipes
-
-- `just channel-up` — create the R2 bucket, attach the `tools.slantedt.com`
-  custom domain, and prove the channel serves by round-tripping a probe
-  object. Idempotent: safe to re-run.
-- `just channel-status` — report whether the bucket exists and the domain is
-  attached, without changing anything.
-
-Auth comes from the `wrangler` OAuth session on this machine. Attaching the
-custom domain writes a DNS record; if the OAuth session isn't scoped for
-that, set `CLOUDFLARE_API_TOKEN` (a token with `Zone:Read` on `slantedt.com`
-is enough) for one run — it's cached in the gitignored `.cf-zone-id` and
-never needed again after that.
-
-```bash
-CLOUDFLARE_API_TOKEN=… bb channel-status   # caches .cf-zone-id
-just channel-up
 ```
+asdf plugin add spec-tools https://github.com/slantedt/asdf-slantedt
+asdf install spec-tools latest
+```
+
+The plugin names no tool. It serves whatever name you add it under, because
+asdf clones it to `<data>/plugins/<name>` and the scripts read that directory's
+name. A second tool needs a prefix in the bucket, not a second plugin.
+
+## What the channel looks like
+
+```
+tools.slantedt.com/<tool>/versions.json
+tools.slantedt.com/<tool>/<version>/<tool>-<version>-<platform>.tar.gz
+tools.slantedt.com/<tool>/<version>/<tool>-<version>-<platform>.tar.gz.sha256
+```
+
+`<platform>` is one of `macos-arm64`, `macos-x86_64`, `linux-x86_64`. Each
+archive holds one executable at its root, named for the tool. The checksum is
+verified before anything is installed, and a mismatch installs nothing.
+
+`versions.json` is the listing, because R2 serves no directory index:
+
+```json
+{
+  "tool": "spec-tools",
+  "latest": "0.2.0",
+  "versions": [
+    {"version": "0.2.0", "platforms": ["macos-arm64", "macos-x86_64", "linux-x86_64"]}
+  ]
+}
+```
+
+One version object per line, which is what lets the plugin read it with `sed`.
+A fresh Mac has no `jq`, and an install path that needs a package manager first
+is not an install path.
+
+## Publishing a new tool
+
+Upload the layout above under a new prefix. Nothing here changes.
+
+## Tests
+
+`bash test/run.sh` builds a fixture site, serves it on a random port, and runs
+the plugin against it — including a deliberately corrupted checksum and a
+version published for a platform this machine is not. `just test` is the same
+thing.
+
+## The channel itself
+
+`just channel-up` creates the R2 bucket, attaches the custom domain, and proves
+it serves. Idempotent; run it when something looks wrong.
