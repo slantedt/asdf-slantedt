@@ -94,11 +94,28 @@ plat="$(platform)"
 # let one case take the whole suite down in the first place.)
 
 echo "utils"
+# Invoked from an unrelated cwd (/tmp), via an absolute path to each copy's own
+# lib/utils.bash, so cwd and the plugin directory never coincide. An
+# implementation that returned `basename "$PWD"` instead of deriving from the
+# script's own location (BASH_SOURCE) would fail both of these; a `cd "$plugin"`
+# before invoking would have let that slip through.
 check "the tool name is the plugin directory, not the repository" \
-  "spec-tools" "$(cd "$plugin" && bash -c 'source lib/utils.bash; tool_name')"
+  "spec-tools" "$(cd /tmp && bash -c "source '$plugin/lib/utils.bash'; tool_name")"
 check "the tool name is derived per-directory, not hardcoded" \
-  "totally-different-tool" "$(cd "$other" && bash -c 'source lib/utils.bash; tool_name')"
+  "totally-different-tool" "$(cd /tmp && bash -c "source '$other/lib/utils.bash'; tool_name")"
 contains "the platform is os-arch" "-" "$plat"
+
+echo
+echo "list-all"
+check "every published version, ascending, space separated" \
+  "0.1.0 0.2.0 0.3.0" "$("$plugin/bin/list-all")"
+check "latest-stable is the index's latest" \
+  "0.3.0" "$("$plugin/bin/latest-stable")"
+
+unknown="$root/plugins/nosuchtool"
+mkdir -p "$unknown"; cp -R "$repo/bin" "$repo/lib" "$unknown/"
+contains "an unpublished name says which name it looked for" \
+  "nosuchtool" "$("$unknown/bin/list-all" 2>&1 || true)"
 
 echo
 echo "$pass passed, $fail failed"

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/utils.bash"
+
+# asdf wants one line, versions separated by spaces, oldest first. The index is
+# already stored ascending, so no sort belongs here — a sort here and an order
+# there is two answers to one question.
+versions | tr '\n' ' ' | sed 's/ $//'
+echo
