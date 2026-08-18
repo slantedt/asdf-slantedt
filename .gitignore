@@ -1,0 +1,4 @@
+test/tmp/
+.cf-zone-id
+node_modules/
+.wrangler/
