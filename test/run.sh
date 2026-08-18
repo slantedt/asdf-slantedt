@@ -135,6 +135,15 @@ run_install() {
 check "a good version installs and runs" "spec-tools 0.2.0" "$(run_install 0.2.0)"
 contains "a bad checksum refuses, naming the mismatch" \
   "checksum mismatch" "$(run_install 0.3.0 || true)"
+# The assertion that carries the meaning: bin/install never ran on this branch
+# (run_install returns early when bin/download fails), so an assertion on the
+# install path would be true even if bin/download had extracted the bad
+# payload and only then failed for an unrelated reason. Checking the
+# extraction target ($ASDF_DOWNLOAD_PATH/spec-tools) proves the payload itself
+# was never unpacked, which is what "the checksum fails closed" actually means.
+[ ! -f "$root/dl/0.3.0/spec-tools" ] &&
+  { echo "  ✓ a bad checksum leaves nothing extracted at the download path"; pass=$((pass + 1)); } ||
+  { echo "  ✗ a bad checksum leaves nothing extracted at the download path"; fail=$((fail + 1)); }
 [ ! -f "$root/installs/spec-tools/0.3.0/bin/spec-tools" ] &&
   { echo "  ✓ nothing is installed when the checksum fails"; pass=$((pass + 1)); } ||
   { echo "  ✗ nothing is installed when the checksum fails"; fail=$((fail + 1)); }

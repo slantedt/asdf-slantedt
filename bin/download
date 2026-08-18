@@ -21,13 +21,23 @@ archive="$tool-$version-$plat.tar.gz"
 url="$BASE_URL/$tool/$version/$archive"
 
 mkdir -p "$ASDF_DOWNLOAD_PATH"
+
+# A retry after a failed attempt (bad checksum, interrupted extraction) can
+# find a leftover binary from that earlier run still sitting here. bin/install
+# trusts whatever it finds at this path, so if we do not clear it, a stale,
+# never-verified file could be copied into place after THIS run fails before
+# ever reaching verify_checksum. Removing it up front guarantees the only
+# file that can ever occupy this path is one this run itself verified.
+rm -f "$ASDF_DOWNLOAD_PATH/$tool"
+
 fetch_to "$url" "$ASDF_DOWNLOAD_PATH/$archive" || fail "could not download $url"
 fetch_to "$url.sha256" "$ASDF_DOWNLOAD_PATH/$archive.sha256" ||
   fail "downloaded $archive but not its checksum at $url.sha256; refusing to install something unverified"
 
 verify_checksum "$ASDF_DOWNLOAD_PATH/$archive" "$ASDF_DOWNLOAD_PATH/$archive.sha256"
 
-tar -xzf "$ASDF_DOWNLOAD_PATH/$archive" -C "$ASDF_DOWNLOAD_PATH"
+tar -xzf "$ASDF_DOWNLOAD_PATH/$archive" -C "$ASDF_DOWNLOAD_PATH" ||
+  fail "checksum verified but extraction failed; $archive is left in $ASDF_DOWNLOAD_PATH for inspection"
 [ -f "$ASDF_DOWNLOAD_PATH/$tool" ] ||
   fail "$archive did not contain an executable named $tool"
 

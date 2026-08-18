@@ -18,4 +18,4 @@ chmod +x "$ASDF_INSTALL_PATH/bin/$tool"
 # wrong architecture, missing loader — is worth catching here rather than the
 # first time someone depends on it.
 "$ASDF_INSTALL_PATH/bin/$tool" --version > /dev/null 2>&1 ||
-  fail "installed $tool $ASDF_INSTALL_VERSION but it would not run; leaving $ASDF_INSTALL_PATH for inspection"
+  fail "installed $tool $ASDF_INSTALL_VERSION but running it with --version exited non-zero; either it cannot execute on this machine or it does not accept --version. Leaving $ASDF_INSTALL_PATH for inspection."
