@@ -15,13 +15,42 @@ plugin="$root/plugins/spec-tools"
 mkdir -p "$plugin"
 cp -R "$repo/bin" "$repo/lib" "$plugin/"
 
+# A second copy under an unrelated name. This is what makes the tool_name
+# case below prove derivation instead of coincidence: a hardcoded
+# `echo "spec-tools"` would pass the spec-tools case too, but only a real
+# `basename "$PLUGIN_DIR"` can pass both this one and that one.
+other="$root/plugins/totally-different-tool"
+mkdir -p "$other"
+cp -R "$repo/bin" "$repo/lib" "$other/"
+
 # Port 0 lets the kernel choose, so two runs never collide.
 # -u: python fully-buffers stdout when it is not a tty, so without this the
 # "Serving HTTP on ... port ..." line never reaches server.log in time for the
 # poll loop below to find it.
 python3 -u -m http.server 0 --directory "$root/site" > "$root/server.log" 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null || true' EXIT
+
+pass=0 fail=0
+totals_printed=0
+
+# Single cleanup/report point for every exit path, normal or not. The normal
+# path prints its own totals at the bottom of this file and sets
+# totals_printed=1 first, so this is a no-op there beyond killing the server.
+# If a case instead aborts the whole script early (see the warning above the
+# case section below), this still fires — set -e guarantees an EXIT trap
+# runs even on an `exit` from deep inside a sourced function — so the run
+# ends with a visible failure and a totals line instead of stopping mid-list
+# with no trace that anything was still unchecked.
+finish() {
+  local status=$?
+  kill "$server" 2>/dev/null || true
+  if [ "$totals_printed" -eq 0 ]; then
+    echo
+    echo "$pass passed, $fail failed"
+    echo "(run aborted before every case finished, exit $status — a case likely called a fail()-triggering function directly instead of through a subprocess; see the note above the case section)"
+  fi
+}
+trap finish EXIT
 
 port=""
 for _ in $(seq 1 50); do
@@ -33,7 +62,6 @@ done
 
 export SLANTEDT_TOOLS_BASE_URL="http://127.0.0.1:$port"
 
-pass=0 fail=0
 check() {
   local name="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -53,11 +81,26 @@ contains() {
 source "$repo/lib/utils.bash"
 plat="$(platform)"
 
+# lib/utils.bash is sourced into THIS process (the line above), so that
+# `platform` calls above and any direct `fail`/library calls in this file run
+# here, not in a subshell. fail() ends in `exit 1`. A case that wants to
+# exercise an error path (a bad checksum, an unsupported platform, a missing
+# archive — Tasks 3 and 4 add these) must invoke it through a subprocess —
+# `"$plugin/bin/..."` or `bash -c '...'` — never by calling a sourced
+# lib/utils.bash function directly. A direct call that hits fail() would
+# exit this harness process itself, silently skipping every case still to
+# come. (The EXIT trap above keeps that from masquerading as a clean pass —
+# it still prints whatever totals were tallied — but the right fix is to not
+# let one case take the whole suite down in the first place.)
+
 echo "utils"
 check "the tool name is the plugin directory, not the repository" \
   "spec-tools" "$(cd "$plugin" && bash -c 'source lib/utils.bash; tool_name')"
+check "the tool name is derived per-directory, not hardcoded" \
+  "totally-different-tool" "$(cd "$other" && bash -c 'source lib/utils.bash; tool_name')"
 contains "the platform is os-arch" "-" "$plat"
 
 echo
 echo "$pass passed, $fail failed"
+totals_printed=1
 [ "$fail" -eq 0 ]
