@@ -23,12 +23,22 @@ other="$root/plugins/totally-different-tool"
 mkdir -p "$other"
 cp -R "$repo/bin" "$repo/lib" "$other/"
 
-# Port 0 lets the kernel choose, so two runs never collide.
-# -u: python fully-buffers stdout when it is not a tty, so without this the
-# "Serving HTTP on ... port ..." line never reaches server.log in time for the
-# poll loop below to find it.
-python3 -u -m http.server 0 --bind 127.0.0.1 --directory "$root/site" > "$root/server.log" 2>&1 &
-server=$!
+# The harness picks its own port (asking the kernel for a free one the same
+# way port-0 binding would, then releasing it before the real server binds
+# it) and proves readiness by asking the server for a real fixture, rather
+# than parsing http.server's startup banner. Parsing "Serving HTTP ... port
+# N" tied readiness to a CPython implementation detail: a bind that fails,
+# blocks, or is just slow to flush all looked identical — an empty
+# server.log and a silent five-second timeout, with no way to tell "dead"
+# from "still starting" apart. Asking for a fixture over HTTP means
+# readiness means what the suite actually needs: the server answered.
+pick_port() {
+  python3 -c 'import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()'
+}
 
 pass=0 fail=0
 totals_printed=0
@@ -43,7 +53,7 @@ totals_printed=0
 # with no trace that anything was still unchecked.
 finish() {
   local status=$?
-  kill "$server" 2>/dev/null || true
+  kill "${server:-}" 2>/dev/null || true
   if [ "$totals_printed" -eq 0 ]; then
     echo
     echo "$pass passed, $fail failed"
@@ -53,12 +63,44 @@ finish() {
 trap finish EXIT
 
 port=""
-for _ in $(seq 1 50); do
-  port="$(sed -n 's/.*port \([0-9]*\).*/\1/p' "$root/server.log" | head -1)"
-  [ -n "$port" ] && break
-  sleep 0.1
+tried=0
+max_candidates=5
+for _ in $(seq 1 "$max_candidates"); do
+  tried=$((tried + 1))
+  candidate="$(pick_port)"
+  # -u: python fully-buffers stdout when it is not a tty, so without this a
+  # crash before the buffer flushes would leave server.log looking exactly
+  # like a hang.
+  python3 -u -m http.server "$candidate" --bind 127.0.0.1 --directory "$root/site" > "$root/server.log" 2>&1 &
+  server=$!
+
+  ready=""
+  for _ in $(seq 1 50); do
+    # The process died already — most likely another process grabbed the
+    # candidate port between pick_port() releasing it and this bind. Don't
+    # wait out the rest of the timeout on a server that is not coming back;
+    # try the next candidate now.
+    kill -0 "$server" 2>/dev/null || break
+    if curl -fsS "http://127.0.0.1:$candidate/spec-tools/versions.json" > /dev/null 2>&1; then
+      ready=1
+      break
+    fi
+    sleep 0.1
+  done
+
+  if [ -n "$ready" ]; then
+    port="$candidate"
+    break
+  fi
+  kill "$server" 2>/dev/null || true
+  wait "$server" 2>/dev/null || true
 done
-[ -n "$port" ] || { echo "fixture server never reported a port"; cat "$root/server.log"; exit 1; }
+
+[ -n "$port" ] || {
+  echo "fixture server never became ready after $tried candidate port(s)"
+  cat "$root/server.log"
+  exit 1
+}
 
 export SLANTEDT_TOOLS_BASE_URL="http://127.0.0.1:$port"
 
