@@ -50,7 +50,9 @@ the plugin against it — including a deliberately corrupted checksum and a
 version published for a platform this machine is not. `just test` is the same
 thing.
 
-## The channel itself
+## The distribution surface
 
-`just channel-up` creates the R2 bucket, attaches the custom domain, and proves
-it serves. Idempotent; run it when something looks wrong.
+The R2 bucket and custom domain this plugin reads from are owned by
+[`slantedt/slantedt-dist`](https://github.com/slantedt/slantedt-dist), not by
+this repository — the same surface also serves Homebrew and direct downloads.
+`just channel-up` lives there.

@@ -5,11 +5,5 @@
   default {:doc "List available tasks"
            :task (shell "bb tasks")}
 
-  channel-up {:doc "Create the R2 bucket, attach tools.slantedt.com, prove it serves"
-              :task (shell "bb" "scripts/channel.bb" "up")}
-
-  channel-status {:doc "Does the bucket exist, and is the domain attached?"
-                  :task (shell "bb" "scripts/channel.bb" "status")}
-
   test {:doc "Run the plugin against a local fixture server"
         :task (shell "bash" "test/run.sh")}}}
