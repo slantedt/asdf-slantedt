@@ -6,7 +6,7 @@
 # tool it serves, and one repository can serve every tool published to the
 # channel. Confirmed against asdf 0.18.0, which exports no ASDF_PLUGIN_NAME.
 
-BASE_URL="${SLANTEDT_TOOLS_BASE_URL:-https://tools.slantedt.com}"
+BASE_URL="${SLANTEDT_DIST_BASE_URL:-https://downloads.slantedt.com}"
 
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 

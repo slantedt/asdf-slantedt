@@ -102,7 +102,7 @@ done
   exit 1
 }
 
-export SLANTEDT_TOOLS_BASE_URL="http://127.0.0.1:$port"
+export SLANTEDT_DIST_BASE_URL="http://127.0.0.1:$port"
 
 check() {
   local name="$1" expected="$2" actual="$3"
